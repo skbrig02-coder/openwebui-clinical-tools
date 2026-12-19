@@ -1,6 +1,6 @@
 # Open WebUI Medical Tools Suite (Vetted and Pre-Built)
 
-This directory (`/workspace/openwebui_medical_tools/`) contains the complete community vetting report and 6 self-contained, audit-verified Python tool files prepared for Stuart Brigham, MD's Open WebUI setup on his local RTX 3060 workstation.
+This directory (`/workspace/openwebui_medical_tools/`) contains the complete community vetting report and self-contained, audit-verified Python tool files prepared for Stuart Brigham, MD's Open WebUI setup on his local RTX 3060 workstation.
 
 ## Contents
 
@@ -28,9 +28,14 @@ This directory (`/workspace/openwebui_medical_tools/`) contains the complete com
 7. `nlm_icd10cm_lookup.py` (**Category 6 - Custom Built**):
    - Queries the official NLM Clinical Tables ICD-10-CM API v3 (`https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search`) with `sf=code,name` and `df=code,name` so both clinical diagnosis terms and ICD-10-CM code prefixes return accurate results.
 8. `verify_all_tools.py`:
-   - Verification suite for all 6 tool categories. It first runs deterministic checks with a mocked HTTP transport (no network): MELD mortality mapping, formula and input bounds, and lookup status/timestamp/provenance for success, match count 0, timeout, malformed response, and partial retrieval. It then runs the original live federal API checks and calculator reference vectors.
+   - Verification suite for the original 6 tool categories plus the PubMed search tool. It first runs deterministic checks with a mocked HTTP transport (no network): MELD mortality mapping, formula and input bounds, lookup status/timestamp/provenance for success, match count 0, timeout, malformed response, and partial retrieval, and PubMed query construction plus XML parsing. It then runs the original live federal API checks, a live PubMed E-utilities smoke query, and calculator reference vectors.
+9. `pubmed_clinical_search.py` (**PubMed clinical literature search - Custom Built, not installed by this repository change**):
+   - Queries NCBI E-utilities `esearch.fcgi` and `efetch.fcgi` XML at `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/`.
+   - Returns title, authors (individual and collective), journal, publication year, a direct PMID link, and the abstract. Structured abstracts keep section labels. Missing abstracts are reported as `Abstract not available.`
+   - Filters: `min_date` / `max_date`, `years_back`, article type (`all`, `rct`, `meta-analysis`, `guideline`), and `max_results` (default 5, cap 10).
+   - Works on the free NCBI tier with no API key. Optional valves: `NCBI_API_KEY` (default empty) and `NCBI_EMAIL`. Requests send a polite `tool` parameter, use timeouts, pause between E-utilities calls, and keep empty results separate from HTTP 429, other HTTP errors, timeouts, and malformed XML.
 
-These six tools do not call NCBI E-utilities or PubMed. DailyMed, RxNorm, ClinicalTrials.gov, and Clinical Tables are NLM or ClinicalTrials.gov HTTP APIs. openFDA is an FDA HTTP API. Calculator PMIDs are static citation text copied into the source, not a live citation lookup. The local library tool reads files on disk.
+The original six tools do not call NCBI E-utilities or PubMed. DailyMed, RxNorm, ClinicalTrials.gov, and Clinical Tables are NLM or ClinicalTrials.gov HTTP APIs. openFDA is an FDA HTTP API. Calculator PMIDs are static citation text copied into the source, not a live citation lookup. The local library tool reads files on disk. `pubmed_clinical_search.py` is the tool that calls NCBI E-utilities.
 
 ## How to Install in Open WebUI (When Ready)
 
@@ -52,7 +57,7 @@ Live lookup tools (`openfda_dailymed_drug_label.py`, `nlm_rxnorm_lookup.py`, `cl
 - `status: error` with `error_type` of `timeout`, `network_error`, `http_error`, or `malformed_response` means the request failed or the body was not usable. That report is not a finding of zero matching records.
 - `status: partial` means at least one source returned usable data and another failed, or a local scan stopped early or could not read every file.
 - `status: invalid_input` means the tool rejected the arguments and did not send the request.
-- `provenance: live_http` marks a federal or NLM HTTP call. `provenance: local_filesystem` marks the clinical library. `provenance: local_deterministic_calculation` marks the calculators. `ncbi_eutilities: not_used` is present on these reports. `citation_mode: static_pmid` marks calculator citations.
+- `provenance: live_http` marks a federal or NLM HTTP call. `provenance: local_filesystem` marks the clinical library. `provenance: local_deterministic_calculation` marks the calculators. The original six tools and the staged local helpers report `ncbi_eutilities: not_used`. PubMed search reports `ncbi_eutilities: used`. `citation_mode: static_pmid` marks calculator citations.
 
 Reports do not write queries or API keys to a log. The optional openFDA key stays in the request and is omitted from the displayed URL.
 
@@ -65,7 +70,7 @@ Merging or pulling this repository does not change either installed Open WebUI. 
 3. Files to replace when this change is the one being installed: `clinical_calculators.py`, `openfda_dailymed_drug_label.py`, `nlm_rxnorm_lookup.py`, `clinicaltrials_v2_search.py`, `nlm_icd10cm_lookup.py`, and `local_clinical_library_search.py`.
 4. No new package and no new API key is required. Leave `OPENFDA_API_KEY` blank unless an openFDA key was already configured in that tool's valves. Do not paste a key into the tool source.
 5. In a chat bound to the tools, run one label lookup and one MELD calculation. The label report should show `retrieved_at_utc` ending in `Z` and `status: ok` or `status: no_match`. The MELD report should show a Wiesner 2003 percentage only next to MELD(i), and `MELD-Na mortality percentage: unavailable` plus `MELD 3.0 mortality percentage: unavailable`.
-6. Optional check from this repository directory: `python3 verify_all_tools.py`. The deterministic section does not need network access. The six live groups need outbound HTTPS to `api.fda.gov`, `dailymed.nlm.nih.gov`, `rxnav.nlm.nih.gov`, `clinicaltrials.gov`, and `clinicaltables.nlm.nih.gov`.
+6. Optional check from this repository directory: `python3 verify_all_tools.py`. The deterministic section does not need network access. The live groups need outbound HTTPS to `api.fda.gov`, `dailymed.nlm.nih.gov`, `rxnav.nlm.nih.gov`, `clinicaltrials.gov`, `clinicaltables.nlm.nih.gov`, and `eutils.ncbi.nlm.nih.gov`.
 7. A passing verification script is a regression check of formulas, bounds, citations, and response handling. It is not a clinical validation of the calculators.
 
 ## Staged queue after the six-tool fix (not installed)
@@ -78,9 +83,11 @@ The six existing tools are unchanged by the later queue until a stage says other
 
 `retrieval_manifest.py` is the rank-6 local manifest. It is not installed and it does not call Crossref, Europe PMC, PMC, or OpenAlex. Records require `status` and `retrieved_at_utc` in `YYYY-MM-DDTHH:MM:SSZ`. `error` is not exported as `no_match`. Cache hits set `served_from_cache` and keep the original retrieval time. There is no age expiry, because an owner cache policy has not been chosen. Parameters named like patient identifiers are rejected. Duplicate DOIs are listed and kept. `clinical_conclusion` is always null. The citation/retraction tool and the Crossref adapter are not built: PubMed 2.0/2.1 was not audited, and the plan says Crossref response fields must be confirmed before coding.
 
+`pubmed_clinical_search.py` is repository code for a later PubMed literature search. It is not installed in Open WebUI by this pull request. Leave `NCBI_API_KEY` blank unless an NCBI key is configured later in that tool's valves. Do not paste a key into the tool source.
+
 ## Continuous integration
 
-`.github/workflows/deterministic-tests.yml` runs `run_deterministic_tests` and `verify_stage_queue.py` on push and pull request. Those suites mock upstream HTTP. A green run does not call openFDA, DailyMed, RxNorm, ClinicalTrials.gov, or Clinical Tables, and it is not a clinical validation. `python3 verify_all_tools.py` still runs the live groups locally when you choose to.
+`.github/workflows/deterministic-tests.yml` runs `run_deterministic_tests`, `verify_pubmed_search.py`, and `verify_stage_queue.py` on push and pull request. Those suites mock upstream HTTP. A green run does not call openFDA, DailyMed, RxNorm, ClinicalTrials.gov, Clinical Tables, or NCBI E-utilities, and it is not a clinical validation. `python3 verify_all_tools.py` still runs the live groups locally when you choose to.
 
 ## Running the Verification Suite Locally
 

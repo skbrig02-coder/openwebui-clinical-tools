@@ -17,8 +17,10 @@ jobs:
           python3 - << 'PY'
           import asyncio
           import verify_all_tools
+          import verify_pubmed_search
           import verify_stage_queue
 
           asyncio.run(verify_all_tools.run_deterministic_tests())
+          asyncio.run(verify_pubmed_search.run_pubmed_tests())
           verify_stage_queue.run_stage_queue_tests()
           PY

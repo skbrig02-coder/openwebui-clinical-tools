@@ -1,7 +1,7 @@
 """
 Live API and Deterministic Unit Verification Suite for Open WebUI Medical Tools.
-Tests all 6 tool categories against real federal APIs (openFDA, DailyMed v2, NLM RxNorm,
-ClinicalTrials.gov v2, NLM ICD-10-CM v3) and reference clinical calculator test vectors.
+Tests the original 6 tool categories against real federal APIs (openFDA, DailyMed v2, NLM RxNorm,
+ClinicalTrials.gov v2, NLM ICD-10-CM v3), PubMed NCBI E-utilities, and reference clinical calculator test vectors.
 """
 
 import asyncio
@@ -30,6 +30,7 @@ from clinicaltrials_v2_search import Tools as ClinicalTrialsTools
 from clinical_calculators import Tools as ClinicalCalculatorTools
 from nlm_icd10cm_lookup import Tools as Icd10Tools
 from local_clinical_library_search import Tools as LocalLibraryTools
+from pubmed_clinical_search import Tools as PubMedTools
 
 FROZEN_UTC = "2026-11-07T15:04:05Z"
 OPENFDA_KEY_SENTINEL = "SENTINEL_OPENFDA_KEY_9f3c"
@@ -638,6 +639,9 @@ async def _run_deterministic_tests() -> int:
     check(order[:1] == ["tick"], order)
 
     print(f"  [PASS] {checks} deterministic checks passed.")
+    import verify_pubmed_search
+
+    checks += await verify_pubmed_search.run_pubmed_tests()
     return checks
 
 
@@ -799,7 +803,24 @@ async def run_all_tests() -> None:
     assert_no_forbidden_dashes(out_icd_code, "ICD-10-CM code output")
     print("  [PASS] NLM ICD-10-CM live search by term ('systolic heart failure') and code ('E11.22') succeeded.")
 
-    print("\nALL 6 CATEGORIES PASSED LIVE API AND DETERMINISTIC UNIT VERIFICATION.")
+    print("=== 7. Testing PubMed Clinical Literature Search (NCBI E-utilities) ===")
+    pubmed_tool = PubMedTools()
+    out_pubmed = await pubmed_tool.search_pubmed(
+        "SGLT2 inhibitors heart failure",
+        article_type="rct",
+        years_back=5,
+        max_results=3,
+    )
+    assert "status: ok" in out_pubmed or "status: no_match" in out_pubmed, out_pubmed
+    assert "ncbi_eutilities: used" in out_pubmed, out_pubmed
+    assert "retrieved_at_utc: " in out_pubmed and FROZEN_UTC not in out_pubmed
+    if "status: ok" in out_pubmed:
+        assert "https://pubmed.ncbi.nlm.nih.gov/" in out_pubmed, out_pubmed
+        assert "randomized controlled trial" in out_pubmed.lower()
+    assert_no_forbidden_dashes(out_pubmed, "PubMed search output")
+    print("  [PASS] PubMed E-utilities search for SGLT2 inhibitors heart failure (RCT) succeeded.")
+
+    print("\nALL CATEGORIES PASSED LIVE API AND DETERMINISTIC UNIT VERIFICATION.")
 
 
 if __name__ == "__main__":

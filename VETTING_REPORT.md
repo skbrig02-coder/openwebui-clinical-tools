@@ -124,3 +124,5 @@ While auditing the Open WebUI Community Hub for medical tools, we also inspected
 3. **`vvyas/pubmed_search`** (`https://openwebui.com/t/vvyas/pubmed_search`, 172 downloads, GitHub `dnacode/ai-openwebui-tools-pubmed`): Calls `esearch` + `esummary` using synchronous `requests.get()` with **no `timeout` parameter** (can hang Open WebUI indefinitely) and never fetches abstracts (`efetch`).
 4. **`zuiluo1116/pubmed_search`** (`https://openwebui.com/t/zuiluo1116/pubmed_search`, 322 downloads): Fetches abstracts via `efetch` XML and supports `NCBI_API_KEY` via `Valves`, but calls blocking `time.sleep()` and synchronous `requests.get()` inside the tool.
 5. **`danvics/pubmed_literature_search`** (`https://openwebui.com/t/danvics/pubmed_literature_search`, v6.2.0): Feature-rich Vancouver citation and abstract fetcher with `Valves`, though it also uses synchronous `requests` rather than async `httpx`.
+
+A later repository addition, `pubmed_clinical_search.py`, is a custom NCBI E-utilities tool (`esearch.fcgi` + `efetch.fcgi` XML). It is not one of the original six installed tools. Installation remains a separate approval step.
